@@ -1,0 +1,375 @@
+# ECOBANK TECHNICAL SUPPORT DOCUMENTATION
+
+## SECTION: MONITORING_AND_ALERTING
+### Dynatrace Configuration
+**Purpose**: Provides full-stack monitoring with AI-driven root cause analysis.
+- Monitors application performance, user experience, and infrastructure metrics in real time
+- Deploy Dynatrace OneAgent on all servers including WebLogic hosts and application servers
+- Configure dashboards for critical KPIs: response times, error rates, CPU/memory usage
+- Set up alert thresholds for service health, anomalous load, connection failures
+- Use Dynatrace AI (Davis) for automatic event correlation and root cause analysis
+
+### Nagios Setup
+**Purpose**: Provides lightweight but reliable point-in-time checks for critical endpoints.
+- Complements Dynatrace by monitoring specific services via NRPE
+- Write NRPE plugins to check WebLogic server health and API endpoints
+- Create service definitions mapping to actual endpoints with proper IP/port handling
+- Configure alerts via email or integrated channels (Slack, MS Teams)
+
+## SECTION: AUTOMATED_REMEDIATION
+### Ansible Playbooks
+**Objective**: Automate common recovery actions such as restarting services, flushing caches, reconfiguring settings.
+- Create service restart playbooks with health detection
+- Use Ansible for configuration updates (WebLogic, Redis)
+- Link playbooks to Dynatrace/Nagios alerts via webhooks
+- Consider Ansible Tower/AWX for central management and audit trails
+
+## SECTION: COUNTRY_CLUSTERS
+### AWA Cluster
+**Countries**: Ghana (GH), Liberia (LR), Gambia (GM), Sierra Leone (SL)
+**Cluster Code**: AWA
+
+### FWA Cluster  
+**Countries**: Burkina Faso (BF), Togo (TG), Cote D'Ivoire (CI), Senegal (SN), Mali (ML), Niger (NE), Benin (BJ)
+**Cluster Code**: FWA
+
+### CESA1 Cluster
+**Countries**: Kenya (KE), Malawi (MW), Mozambique (MZ), Tanzania (TZ), Uganda (UG), Rwanda (RW), South Sudan (SS), Zambia (ZM), Zimbabwe (ZW)
+**Cluster Code**: CESA1
+
+### ENG Cluster
+**Countries**: Nigeria (NG)
+**Cluster Code**: ENG
+
+## SECTION: SERVER_CONFIGURATION
+### WebLogic Server 10.250.69.41
+**Services**: Pesalink inbound requests
+**Internal IPs**: 10.250.64.221, 10.250.64.168
+**Purpose**: Handles Pesalink transaction processing
+
+### WebLogic Server 10.250.69.25
+**Services**: Traffic from Nigeria (ENG cluster)
+**Internal IPs**: 10.250.64.85, 10.250.64.97
+**Purpose**: Processes Nigerian market transactions
+
+### WebLogic Server 10.250.69.139
+**Services**: Mobile app Ghana (EGH) transactions
+**Internal IPs**: 10.250.64.121, 10.250.64.197
+**Purpose**: Handles Ghanaian mobile banking transactions
+
+### WebLogic Server 10.8.144.77
+**Services**: Card Services
+**Internal IPs**: 10.8.161.65, 10.8.161.66
+**Purpose**: Card validation and processing
+
+### WebLogic Server 10.250.64.94
+**Services**: NIPS
+**Internal IPs**: 10.250.64.94, 10.250.64.143
+**Purpose**: Process NIPS requests and saves in the nips incoming DB
+
+### WebLogic Server 192.168.41.56
+**Services**: JPOS transaction processing
+**Purpose**: Bank-to-wallet and wallet-to-bank transactions for Zambia (EZM) and Malawi (EMW)
+**Logs Path**: /usr/app/MuleISOServer/jpos/jpos_ezm/log/q2.log or /usr/app/MuleISOServer/jpos/jpos_emw/log/q2.log
+
+### WebLogic Server 10.8.144.135
+**Services**: 3D Secure
+**Internal IPs**: 10.8.142.67, 10.8.142.68
+**Purpose**: Bank-to-wallet and wallet-to-bank transactions for Zambia (EZM) and Malawi (EMW)
+**Logs Path**: /usr/app/logs
+
+### WebLogic Server 10.8.144.177
+**Services**: Transaction Status Scheduler
+**Internal IPs**: 10.8.179.202, 10.8.179.203, 10.8.179.204, 10.8.179.205
+**Purpose**: Transaction Status Scheduler Service
+**Logs Path**: /usr/app/TransactionStatusScheduler/logs
+
+### WebLogic Server 10.250.69.145
+**Services**: USSD Group
+**Internal IPs**: 10.250.64.228, 10.250.64.132
+**Purpose**: Processes USSD requests from all affiliates except ENG
+
+### WebLogic Server 10.250.69.129
+**Services**: Agency Banking
+**Internal IPs**: 10.250.64.238, 10.250.64.161
+**Purpose**: Processes Agency banking requests
+
+## SECTION: SERVICE_DESCRIPTIONS
+### JPOS Service
+**Description**: Used for bank-to-wallet and wallet-to-bank transactions (push and pull)
+**Affiliates**: Zambia (EZM), Malawi (EMW)
+**Logs Path**: /usr/app/logs
+**Function**: Transaction gateway between banking systems and mobile wallets
+
+### Agency Banking Service
+**Server**: 10.250.69.129
+**Description**: Handles agent banking operations
+**Logs Path**: /usr/app/agencybankinglogs/
+**Function**: Agent transaction processing and management
+
+### SAYS Platform (Save As You Go)
+**Description**: Savings platform with frontend and backend components
+**Frontend Server**: 10.250.64.227
+**Frontend Logs**: /usr/app/SAYS/logs/front
+**Backend Server**: 10.250.64.7
+**Backend Logs**: /usr/app/SAYS/logs/back
+
+### Card Services
+**Description**: Handles card validation for requests requiring customer card details
+**Server**: 10.8.144.77
+**Function**: Card authentication and validation
+
+### 3D Secure
+**Description**: Handles card validation for 3D secure cards
+**Server**: 10.8.144.135
+**Function**: Card authentication and validation
+
+### Virtual Cards Service
+**Server**: 10.8.161.65/66
+**Description**: Creates and funds virtual cards through GTP
+**Database Tables**: MESB_SADC.mltb_vcards
+**Logs**: /usr/app/logs
+**Common Issue**: Card activation fails if pool account or customer account lacks sufficient funds
+
+### Interbank Service
+**Database Tables**: mesb_sadc.art_institution_list, ESBUSER.mul_banks
+**Function**: Transfer for Ecobank to other banks
+**Description**: Configuration process should be done in mesb_sadc.art_institution_list first and then in ESBUSER.mul_banks with the institution ID (insti_id) in mesb_sadc.art_institution_list used as the bank_name in ESBUSER.mul_banks.
+**Property File**: /usr/app/InterbankTransferService/flexml-ws.properties
+**Server**: 10.250.64.48/38
+
+### Transaction Status Scheduler
+**Database Tables**: bil_tran_log
+**Function**: Checks the status of services like bill payment, mobile money with the third party to determine the status of the transaction. It then updates the service with the final status.
+**Description**: Asynchronous transactions require status checks to determine the final status of the transaction. This is done by this scheduler service.
+**Property File**: /usr/app/TransactionStatusScheduler/application.properties
+**Logs**: /usr/app/TransactionStatusScheduler/logs
+**Server**: 10.8.144.177
+
+## SECTION: PROCEDURE
+### PIN Reset Procedure
+**Steps**:
+1. Login to ecobank mobile app database (prefix: wallet_*)
+2. Search for mobile number in profiles table
+3. Update pin_status column to value 2
+4. Flush Redis for the affiliate in Kubernetes environment
+**Required Access**: Database admin, Kubernetes access
+
+### Redis Flush Procedure
+**Steps**:
+1. Login to Kubernetes cluster
+2. Switch to namespace using kubens command
+3. Get Redis pod name: kubectl get pod | grep redis
+4. Execute flush: kubectl exec [REDIS_POD_NAME] -- redis-cli flushall
+5. Confirm flush completion
+**Required Access**: Kubernetes cluster access
+
+### USSD Deactivation Procedure
+**Steps**:
+1. Execute insert query: INSERT INTO BLLSCH.mud_opt_out_customers(AFFILIATE_CODE,MOBILE_NO,USER_STATUS,DATE_CHANGED) VALUES ('ENG','[MOBILE_NUMBER]','BLOCKED',SYSDATE)
+2. Commit transaction
+**Required Access**: Database write access to BLLSCH schema
+
+### Transaction Reversal Procedure
+**Steps**:
+1. Access the cdl_cardless_tran database table
+2. Locate the transaction using transaction ID or date
+3. Check the status column - look for 'PENDING' status
+4. Verify the atm_reversal_received column value:
+   - 'N' means transaction has NOT been reversed
+   - 'Y' means transaction has ALREADY been reversed
+5. If reversal is needed and atm_reversal_received is 'N':
+   - Update the tran_lock column to value 3
+   - Notify the affiliate to perform manual reversal
+6. Confirm reversal completion with affiliate
+**Required Access**: Database admin access to cdl_cardless_tran table
+**Database Table**: cdl_cardless_tran
+**Key Columns**: status, atm_reversal_received, tran_lock
+
+### Disable Cross Currency Transactions
+**Steps**:
+1. Access the esbuser.mul_ccy_transfer_allow table
+2. Search for the requesting affiliate using the aff_code column.
+3. Set del_flg column to Y for currencies you want to disable.
+**Required Access**: Database admin access to mul_ccy_transfer_allow table
+**Database Table**: mul_ccy_transfer_allow
+**Key Columns**: del_flg
+
+## SECTION: TROUBLESHOOTING
+### Virtual Card Issues
+**Problem**: Card activation failures
+**Root Causes**: 
+- Insufficient funds in pool account
+- Customer account lacks required funds
+- Mobile app sends create request before fund request
+**Resolution**: Verify account balances before card creation
+
+### WebLogic Health Check Issues
+**Problem**: Server showing unhealthy status
+**Diagnostic Steps**:
+1. Check server state (should be RUNNING)
+2. Verify health status (should be HEALTH_OK, not STARTING)
+3. Review server logs for errors
+4. Check internal IP connectivity
+
+### Database Connection Issues
+**Problem**: Application cannot connect to database
+**Diagnostic Steps**:
+1. Test database connectivity from application server
+2. Verify database service status
+3. Check connection pool configuration
+4. Review database logs for connection errors
+
+### Pending Token Transaction Issues
+**Problem**: Token transactions stuck in pending state
+**Symptoms**: Transactions showing as PENDING for extended period
+**Diagnostic Steps**:
+1. Query cdl_cardless_tran table for affected transactions
+2. Check transaction status column
+3. Verify atm_reversal_received flag
+**Resolution**: Follow Transaction Reversal Procedure if manual intervention needed
+
+### Unable to link a mobile phone number to an account number 
+**Problem**: Error linking phone number to account number 
+**Symptoms**: Error message "KYC Failed. Please Check And Try Again"
+**Diagnostic Steps**:
+1. Login to 
+
+## SECTION: RESOLVED_TICKETS
+### Ticket Example: Pending Token Transaction Reversal
+**Ticket ID**: 2323122
+**Issue Title**: KINDLY ASSIST REVERSE PENDING TOKEN TRANSACTIONS FOR 2025-09-05
+**Problem Description**: Multiple token transactions stuck in pending status and require reversal
+**Category**: Transaction Management, Database Operations
+**Affected System**: Cardless transaction system (cdl_cardless_tran)
+
+**Investigation Process**:
+1. Accessed cdl_cardless_tran database table
+2. Filtered transactions by date: 2025-09-05
+3. Identified transactions with status = 'PENDING'
+4. Checked atm_reversal_received column for each transaction
+5. Confirmed transactions had atm_reversal_received = 'N' (not reversed)
+
+**Solution Applied**:
+1. Located pending transactions in cdl_cardless_tran table
+2. Verified status column showed 'PENDING'
+3. Confirmed atm_reversal_received column value was 'N' (not yet reversed)
+4. Updated tran_lock column to value 3 for affected transactions
+5. Instructed affiliate to perform manual reversal
+6. Verified successful reversal completion
+
+**Database Details**:
+- Table: cdl_cardless_tran
+- Key Columns: status, atm_reversal_received, tran_lock
+- Status Values: PENDING, REVERSED, COMPLETED
+- Reversal Flag: N (not reversed), Y (reversed)
+- Lock Values: 3 (ready for manual reversal)
+
+**Resolution Time**: 30 minutes
+**Root Cause**: Automatic reversal process failed to trigger
+**Prevention**: Monitor pending transactions older than 24 hours
+
+### Ticket Example: PIN Reset for Locked Account
+**Ticket ID**: 2323145
+**Issue Title**: Customer unable to login - PIN locked
+**Problem Description**: Customer account locked after multiple failed PIN attempts
+**Category**: Account Management, Authentication
+**Affected System**: Mobile wallet database (wallet_*)
+
+**Investigation Process**:
+1. Accessed wallet database for affected affiliate
+2. Located customer record in profiles table using mobile number
+3. Checked pin_status column - value was 3 (locked)
+4. Verified customer identity through standard verification process
+
+**Solution Applied**:
+1. Updated pin_status column from 3 to 2 in profiles table
+2. Flushed Redis cache for the specific affiliate
+3. Instructed customer to set new PIN on next login
+4. Verified successful login
+
+**Database Details**:
+- Database Prefix: wallet_*
+- Table: profiles
+- Column: pin_status
+- Status Values: 2 (reset required), 3 (locked)
+
+**Resolution Time**: 15 minutes
+**Root Cause**: Multiple failed PIN attempts triggered account lock
+**Prevention**: Educate customers on PIN security and reset procedures
+
+### Ticket Example: USSD Service Deactivation Request
+**Ticket ID**: 2323178
+**Issue Title**: Deactivate USSD for customer account
+**Problem Description**: Customer requested USSD service deactivation
+**Category**: Service Management, USSD
+**Affected System**: USSD opt-out system
+
+**Investigation Process**:
+1. Verified customer request through proper channels
+2. Confirmed customer identity
+3. Checked existing opt-out status in mud_opt_out_customers table
+
+**Solution Applied**:
+1. Executed SQL insert query:
+   ```sql
+   INSERT INTO BLLSCH.mud_opt_out_customers(
+       AFFILIATE_CODE,
+       MOBILE_NO,
+       USER_STATUS,
+       DATE_CHANGED
+   ) VALUES (
+       'ENG',
+       '2349169938521',
+       'BLOCKED',
+       SYSDATE
+   );
+   ```
+2. Committed transaction
+3. Verified customer added to opt-out list
+4. Confirmed USSD service deactivation
+
+**Database Details**:
+- Schema: BLLSCH
+- Table: mud_opt_out_customers
+- Required Fields: AFFILIATE_CODE, MOBILE_NO, USER_STATUS, DATE_CHANGED
+- Status Value: BLOCKED
+
+**Resolution Time**: 10 minutes
+**Root Cause**: Customer service request
+**Prevention**: N/A - Standard service request
+
+### Ticket Example: Virtual Card Funding Failure
+**Ticket ID**: 2323201
+**Issue Title**: Virtual card created but funding failed
+**Problem Description**: Customer virtual card created successfully but funding transaction failed
+**Category**: Virtual Cards, Transaction Processing
+**Affected System**: Virtual card service, GTP integration
+
+**Investigation Process**:
+1. Located virtual card record in MESB_SADC.mltb_vcards table
+2. Checked card status and funding status
+3. Verified customer account balance
+4. Checked pool account balance
+
+**Solution Applied**:
+1. Confirmed customer account had sufficient funds
+2. Identified pool account had insufficient balance
+3. Coordinated with finance team to fund pool account
+4. Triggered retry of virtual card funding process
+5. Verified successful card activation
+
+**Database Details**:
+- Table: MESB_SADC.mltb_vcards
+- Verified: Customer balance, Pool account balance, Card status
+
+**Resolution Time**: 2 hours (including pool account funding)
+**Root Cause**: Insufficient funds in pool account
+**Prevention**: Implement automated pool account balance monitoring and alerts
+
+## SECTION: FREQUENTLY_ASKED_QUESTIONS
+### Transaction status scheduler
+**Question**: Where can I check the service that is supposed to pick up the status from the bil_tran_log and update the aptq table?
+**Answer**: This can be located on 10.8.144.177
+
+### How do I disable

@@ -1,0 +1,272 @@
+# Guide: Adding Ticket Examples to Support Documentation
+
+## Why Add Ticket Examples?
+
+1. **Pattern Recognition**: AI learns from real-world examples to provide better responses
+2. **Context Understanding**: Shows the AI how issues are investigated and resolved
+3. **Consistency**: Ensures similar issues get similar solutions
+4. **Training Data**: Acts as few-shot learning examples for your LLM
+
+## Template for Adding New Tickets
+
+```markdown
+### Ticket Example: [Brief Issue Description]
+**Ticket ID**: [Unique Identifier]
+**Issue Title**: [Original ticket title]
+**Problem Description**: [Clear description of what went wrong]
+**Category**: [Service Area], [Technical Component]
+**Affected System**: [System/Database/Service name]
+
+**Investigation Process**:
+1. [Step 1 of diagnosis]
+2. [Step 2 of diagnosis]
+3. [Continue with investigation steps]
+
+**Solution Applied**:
+1. [Step 1 of resolution]
+2. [Step 2 of resolution]
+3. [Continue with resolution steps]
+4. [Verification step]
+
+**Database Details** (if applicable):
+- Table: [table_name]
+- Key Columns: [column1, column2, column3]
+- Values Used: [specific values or ranges]
+- SQL Queries: [actual queries used, if relevant]
+
+**Resolution Time**: [Time taken to resolve]
+**Root Cause**: [Why the issue occurred]
+**Prevention**: [How to prevent this in future]
+```
+
+## Best Practices for Ticket Documentation
+
+### 1. **Be Specific and Detailed**
+✅ Good:
+```markdown
+**Solution Applied**:
+1. Accessed cdl_cardless_tran table
+2. Located transaction with ID T20250905123456
+3. Verified status = 'PENDING' and atm_reversal_received = 'N'
+4. Updated tran_lock to 3
+5. Instructed affiliate to perform manual reversal
+```
+
+❌ Bad:
+```markdown
+**Solution Applied**:
+Fixed the transaction reversal issue
+```
+
+### 2. **Include Technical Details**
+Always include:
+- Database table names
+- Column names and their values
+- SQL queries used
+- Command-line commands
+- Configuration changes
+- File paths
+
+### 3. **Show the Investigation Process**
+The AI learns better when it sees HOW you diagnosed the issue:
+
+```markdown
+**Investigation Process**:
+1. Checked application logs at /usr/app/logs/error.log
+2. Found connection timeout errors to database
+3. Verified database service status: systemctl status postgresql
+4. Confirmed database was running but connection pool exhausted
+5. Checked connection pool config in application.properties
+```
+
+### 4. **Categorize Properly**
+Use consistent categories so the AI can pattern-match:
+- Transaction Management
+- Account Management
+- Authentication
+- Service Management
+- Database Operations
+- Server Configuration
+- Network Issues
+- Integration Issues
+
+### 5. **Link to Procedures**
+Reference existing procedures in your documentation:
+
+```markdown
+**Solution Applied**:
+Followed the Transaction Reversal Procedure (see PROCEDURES section)
+with the following specific values:
+- Transaction ID: T20250905123456
+- tran_lock value: 3
+```
+
+## How to Convert Your Tickets
+
+### Step 1: Gather Ticket Information
+Collect these details from your ticketing system:
+- Ticket ID
+- Title/Subject
+- Description
+- Resolution notes
+- Time stamps
+- Any SQL queries or commands used
+
+### Step 2: Structure the Information
+Organize into the template format, focusing on:
+- What was the problem?
+- How did you investigate?
+- What did you do to fix it?
+- What were the technical details?
+
+### Step 3: Add to Documentation
+Place tickets in the `SECTION: RESOLVED_TICKETS` section, grouped by:
+- Category (e.g., all transaction issues together)
+- Frequency (common issues first)
+- Complexity (simple to complex)
+
+## Example: Converting a Real Ticket
+
+**Original Ticket**:
+```
+ID: 2323122
+Subject: Reverse pending transactions
+Description: Need to reverse transactions from yesterday
+Resolution: Updated the database and told affiliate to reverse
+```
+
+**Properly Structured**:
+```markdown
+### Ticket Example: Pending Token Transaction Reversal
+**Ticket ID**: 2323122
+**Issue Title**: KINDLY ASSIST REVERSE PENDING TOKEN TRANSACTIONS FOR 2025-09-05
+**Problem Description**: Multiple token transactions stuck in pending status requiring reversal
+**Category**: Transaction Management, Database Operations
+**Affected System**: Cardless transaction system (cdl_cardless_tran)
+
+**Investigation Process**:
+1. Accessed cdl_cardless_tran database table
+2. Filtered transactions by date: 2025-09-05
+3. Identified transactions with status = 'PENDING'
+4. Checked atm_reversal_received column for each transaction
+5. Confirmed transactions had atm_reversal_received = 'N'
+
+**Solution Applied**:
+1. Executed SQL query to identify affected transactions:
+   ```sql
+   SELECT * FROM cdl_cardless_tran 
+   WHERE status = 'PENDING' 
+   AND DATE(transaction_date) = '2025-09-05'
+   AND atm_reversal_received = 'N';
+   ```
+2. Updated tran_lock column to 3 for each transaction:
+   ```sql
+   UPDATE cdl_cardless_tran 
+   SET tran_lock = 3 
+   WHERE transaction_id IN ([list of IDs]);
+   ```
+3. Instructed affiliate to perform manual reversal via admin portal
+4. Verified successful reversal: atm_reversal_received changed to 'Y'
+
+**Database Details**:
+- Table: cdl_cardless_tran
+- Columns: status, atm_reversal_received, tran_lock, transaction_date
+- Status Values: PENDING, REVERSED, COMPLETED
+- Lock Value: 3 (ready for manual reversal)
+
+**Resolution Time**: 30 minutes
+**Root Cause**: Automatic reversal cron job failed to execute
+**Prevention**: Monitor pending transactions older than 24 hours, add alerting for failed cron jobs
+```
+
+## Organizing Tickets by Type
+
+### Transaction Issues
+- Failed transactions
+- Pending transactions
+- Duplicate transactions
+- Reversal requests
+
+### Account Issues  
+- Locked accounts
+- PIN resets
+- Profile updates
+- Account closures
+
+### Service Issues
+- Service deactivation/activation
+- Feature enablement
+- Configuration changes
+
+### Integration Issues
+- Third-party API failures
+- Timeout issues
+- Data sync problems
+
+### Database Issues
+- Data corruption
+- Query performance
+- Schema changes
+- Data migration
+
+## Tips for Maximum AI Learning
+
+1. **Include Error Messages**: Show exact error messages encountered
+   ```markdown
+   Error encountered: "Connection timeout after 30000ms to database server"
+   ```
+
+2. **Show Before/After States**: 
+   ```markdown
+   Before: pin_status = 3 (locked)
+   After: pin_status = 2 (reset required)
+   ```
+
+3. **Include Verification Steps**:
+   ```markdown
+   **Verification**:
+   - Confirmed customer can login: YES
+   - Redis cache cleared: Verified with redis-cli
+   - No error logs: Checked for 10 minutes post-fix
+   ```
+
+4. **Add Similar Issues**:
+   ```markdown
+   **Related Issues**: 
+   - See Ticket #2323098 for similar PIN lock issue
+   - Different from Ticket #2323055 which was authentication service failure
+   ```
+
+5. **Document Edge Cases**:
+   ```markdown
+   **Special Considerations**:
+   - For ENG affiliate, also flush Redis cluster nodes
+   - If transaction older than 30 days, requires additional approval
+   ```
+
+## Maintaining Your Ticket Examples
+
+### Monthly Review
+- Add 5-10 new ticket examples from recent resolutions
+- Remove outdated examples if procedures have changed
+- Update categories if new issue patterns emerge
+
+### Quality Over Quantity
+- 20 well-documented tickets > 100 poorly documented tickets
+- Focus on common issues and complex problems
+- Include tickets that teach important patterns
+
+### Version Control
+- Track when tickets are added: `Added: 2025-01-15`
+- Note if resolution changed: `Updated procedure: 2025-02-01`
+- Archive obsolete tickets rather than deleting
+
+## Testing Your Ticket Examples
+
+After adding tickets, test with queries like:
+- "How do I reverse a pending transaction?"
+- "Customer's PIN is locked, what should I do?"
+- "Transaction stuck in pending for 2 days"
+- "Show me an example of reversing a transaction"
+
+The AI should reference your ticket examples and provide step-by-step solutions similar to what worked before.
